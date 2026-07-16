@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    
+    <!-- Base Deep Emerald Color -->
+    <path
+        android:fillColor="#11251E"
+        android:pathData="M0,0h108v108h-108z" />
+        
+    <!-- Sophisticated Subtle Golden Diagonals for texture -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M-10,10 L118,138"
+        android:strokeWidth="1.5"
+        android:strokeColor="#1AFBBF24" />
+        
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M-10,30 L118,158"
+        android:strokeWidth="1.0"
+        android:strokeColor="#0CFBBF24" />
+
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M-10,-10 L118,118"
+        android:strokeWidth="2.0"
+        android:strokeColor="#1AFBBF24" />
+</vector>

@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    
+    <!-- Beautiful Golden Masjid Dome Silhouette -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M54,20 L54,26 A1,1 0 0,0 54,28 L54,36 C43,36 34,42 34,55 C34,65 36,76 36,76 L72,76 C72,76 74,65 74,55 C74,42 65,36 54,36 Z" />
+        
+    <!-- Beautiful Crescent Moon -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M64,18 C64,24 58,30 51,30 C47,30 43,28 41,25 C43,29 48,32 53,32 C60,32 66,26 66,19 C66,16 65,14 64,11 C64,13 64,16 64,18 Z" />
+        
+    <!-- Base Platform -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M26,78 L82,78 C83,78 84,79 84,80 C84,81 83,82 82,82 L26,82 C25,82 24,81 24,80 C24,79 25,78 26,78 Z" />
+</vector>

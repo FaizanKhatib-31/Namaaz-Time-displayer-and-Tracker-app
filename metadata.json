@@ -1,0 +1,6 @@
+{
+  "name": "Namaz Times",
+  "description": "Prayer times for Mumbai with notifications 20 minutes before each prayer and custom sound previews.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
