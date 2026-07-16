@@ -137,6 +137,114 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
             )
             repository.insertCompletedPrayer(entity)
             _messageFlow.emit("Logged $prayerName as $type")
+            playCelebrationHorn()
+        }
+    }
+
+    private fun playCelebrationHorn() {
+        viewModelScope.launch(Dispatchers.Default) {
+            try {
+                val sampleRate = 44100
+                val duration1 = (sampleRate * 0.12).toInt() // 120ms
+                val durationGap = (sampleRate * 0.04).toInt() // 40ms silence
+                val duration2 = (sampleRate * 0.50).toInt() // 500ms
+                val totalSamples = duration1 + durationGap + duration2
+                val sample = DoubleArray(totalSamples)
+                val generatedSnd = ByteArray(2 * totalSamples)
+
+                // Note 1: F4 (349.23 Hz), A4 (440.00 Hz), C5 (523.25 Hz)
+                val f1_1 = 349.23
+                val f1_2 = 440.00
+                val f1_3 = 523.25
+
+                // Note 2: Bb4 (466.16 Hz), D5 (587.33 Hz), F5 (698.46 Hz)
+                val f2_1 = 466.16
+                val f2_2 = 587.33
+                val f2_3 = 698.46
+
+                for (i in 0 until totalSamples) {
+                    if (i < duration1) {
+                        val t = i.toDouble() / sampleRate
+                        // Note 1 chord mix (sine + harmonics for brassy tone)
+                        val w1 = Math.sin(2 * Math.PI * f1_1 * t) + 
+                                 0.6 * Math.sin(2 * Math.PI * f1_1 * 2 * t) + 
+                                 0.3 * Math.sin(2 * Math.PI * f1_1 * 3 * t)
+                        val w2 = Math.sin(2 * Math.PI * f1_2 * t) + 
+                                 0.6 * Math.sin(2 * Math.PI * f1_2 * 2 * t)
+                        val w3 = Math.sin(2 * Math.PI * f1_3 * t) + 
+                                 0.6 * Math.sin(2 * Math.PI * f1_3 * 2 * t)
+                        val mix = (w1 + w2 + w3) / 3.0
+                        
+                        // Envelope: sharp attack and decay
+                        val env = if (t < 0.02) t / 0.02 else (1.0 - (t / 0.12)).coerceAtLeast(0.0)
+                        sample[i] = mix * env * 0.6
+                    } else if (i < duration1 + durationGap) {
+                        sample[i] = 0.0 // silence
+                    } else {
+                        val j = i - (duration1 + durationGap)
+                        val t = j.toDouble() / sampleRate
+                        // Note 2 chord mix
+                        val w1 = Math.sin(2 * Math.PI * f2_1 * t) + 
+                                 0.7 * Math.sin(2 * Math.PI * f2_1 * 2 * t) + 
+                                 0.3 * Math.sin(2 * Math.PI * f2_1 * 3 * t)
+                        val w2 = Math.sin(2 * Math.PI * f2_2 * t) + 
+                                 0.7 * Math.sin(2 * Math.PI * f2_2 * 2 * t)
+                        val w3 = Math.sin(2 * Math.PI * f2_3 * t) + 
+                                 0.7 * Math.sin(2 * Math.PI * f2_3 * 2 * t)
+                        val mix = (w1 + w2 + w3) / 3.0
+                        
+                        // Envelope: quick attack and fade out
+                        val env = if (t < 0.04) t / 0.04 else (1.0 - (t / 0.50)).coerceAtLeast(0.0)
+                        sample[i] = mix * env * 0.8
+                    }
+                }
+
+                // Convert to 16-bit PCM sound array
+                var idx = 0
+                for (dVal in sample) {
+                    val valShort = (dVal * 32767).toInt().coerceIn(-32768, 32767)
+                    generatedSnd[idx++] = (valShort and 0x00ff).toByte()
+                    generatedSnd[idx++] = ((valShort and 0xff00) ushr 8).toByte()
+                }
+
+                val audioTrack = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                    android.media.AudioTrack.Builder()
+                        .setAudioAttributes(
+                            android.media.AudioAttributes.Builder()
+                                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                                .build()
+                        )
+                        .setAudioFormat(
+                            android.media.AudioFormat.Builder()
+                                .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                                .setSampleRate(sampleRate)
+                                .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
+                                .build()
+                        )
+                        .setBufferSizeInBytes(generatedSnd.size)
+                        .setTransferMode(android.media.AudioTrack.MODE_STATIC)
+                        .build()
+                } else {
+                    @Suppress("DEPRECATION")
+                    android.media.AudioTrack(
+                        android.media.AudioManager.STREAM_MUSIC,
+                        sampleRate,
+                        android.media.AudioFormat.CHANNEL_OUT_MONO,
+                        android.media.AudioFormat.ENCODING_PCM_16BIT,
+                        generatedSnd.size,
+                        android.media.AudioTrack.MODE_STATIC
+                    )
+                }
+                audioTrack.write(generatedSnd, 0, generatedSnd.size)
+                audioTrack.play()
+                
+                delay(1200)
+                audioTrack.stop()
+                audioTrack.release()
+            } catch (e: Exception) {
+                Log.e("PrayerViewModel", "Error playing celebration horn", e)
+            }
         }
     }
 

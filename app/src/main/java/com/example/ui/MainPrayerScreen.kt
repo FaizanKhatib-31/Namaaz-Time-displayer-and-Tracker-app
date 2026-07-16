@@ -14,6 +14,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -146,6 +150,7 @@ fun MainPrayerScreen(viewModel: PrayerViewModel) {
     val scope = rememberCoroutineScope()
     val completedPrayers by viewModel.allCompletedPrayers.collectAsState()
     var showLogDialogForPrayer by remember { mutableStateOf<String?>(null) }
+    val todayStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()) }
 
     // Observe states from ViewModel
     val city by viewModel.city.collectAsState()
@@ -257,7 +262,6 @@ fun MainPrayerScreen(viewModel: PrayerViewModel) {
     if (showLogDialogForPrayer != null) {
         val prayerName = showLogDialogForPrayer!!
         var selectedType by remember { mutableStateOf("Fard") }
-        val todayStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()) }
         
         AlertDialog(
             onDismissRequest = { showLogDialogForPrayer = null },
@@ -444,6 +448,12 @@ fun MainPrayerScreen(viewModel: PrayerViewModel) {
                 is PrayerUiState.Success -> {
                     // Today's Timings List
                     state.todayPrayers?.let { today ->
+                        val fajrEntry = completedPrayers.firstOrNull { it.prayerName.equals("Fajr", ignoreCase = true) && it.dateStr == todayStr }
+                        val dhuhrEntry = completedPrayers.firstOrNull { it.prayerName.equals("Dhuhr", ignoreCase = true) && it.dateStr == todayStr }
+                        val asrEntry = completedPrayers.firstOrNull { it.prayerName.equals("Asr", ignoreCase = true) && it.dateStr == todayStr }
+                        val maghribEntry = completedPrayers.firstOrNull { it.prayerName.equals("Maghrib", ignoreCase = true) && it.dateStr == todayStr }
+                        val ishaEntry = completedPrayers.firstOrNull { it.prayerName.equals("Isha", ignoreCase = true) && it.dateStr == todayStr }
+
                         item {
                             Text(
                                 text = "Today's Timings",
@@ -457,30 +467,100 @@ fun MainPrayerScreen(viewModel: PrayerViewModel) {
                         val highlightedPrayer = nextPrayer?.name ?: ""
 
                         item {
-                            PrayerTimeRow(name = "Fajr", time = today.cleanFajr, icon = Icons.Default.Nightlight, isHighlighted = highlightedPrayer == "Fajr") {
+                            PrayerTimeRow(
+                                name = "Fajr",
+                                time = today.cleanFajr,
+                                icon = Icons.Default.Nightlight,
+                                isHighlighted = highlightedPrayer == "Fajr",
+                                isPrayed = fajrEntry != null,
+                                onQuickLog = {
+                                    if (fajrEntry != null) {
+                                        viewModel.deleteCompletedPrayer(fajrEntry)
+                                    } else {
+                                        viewModel.logCompletedPrayer("Fajr", "Fard", todayStr)
+                                    }
+                                }
+                            ) {
                                 showLogDialogForPrayer = "Fajr"
                             }
                         }
                         item {
-                            PrayerTimeRow(name = "Sunrise", time = today.cleanSunrise, icon = Icons.Default.WbTwilight, isHighlighted = highlightedPrayer == "Sunrise")
+                            PrayerTimeRow(
+                                name = "Sunrise",
+                                time = today.cleanSunrise,
+                                icon = Icons.Default.WbTwilight,
+                                isHighlighted = highlightedPrayer == "Sunrise"
+                            )
                         }
                         item {
-                            PrayerTimeRow(name = "Dhuhr", time = today.cleanDhuhr, icon = Icons.Default.WbSunny, isHighlighted = highlightedPrayer == "Dhuhr") {
+                            PrayerTimeRow(
+                                name = "Dhuhr",
+                                time = today.cleanDhuhr,
+                                icon = Icons.Default.WbSunny,
+                                isHighlighted = highlightedPrayer == "Dhuhr",
+                                isPrayed = dhuhrEntry != null,
+                                onQuickLog = {
+                                    if (dhuhrEntry != null) {
+                                        viewModel.deleteCompletedPrayer(dhuhrEntry)
+                                    } else {
+                                        viewModel.logCompletedPrayer("Dhuhr", "Fard", todayStr)
+                                    }
+                                }
+                            ) {
                                 showLogDialogForPrayer = "Dhuhr"
                             }
                         }
                         item {
-                            PrayerTimeRow(name = "Asr", time = today.cleanAsr, icon = Icons.Default.Cloud, isHighlighted = highlightedPrayer == "Asr") {
+                            PrayerTimeRow(
+                                name = "Asr",
+                                time = today.cleanAsr,
+                                icon = Icons.Default.Cloud,
+                                isHighlighted = highlightedPrayer == "Asr",
+                                isPrayed = asrEntry != null,
+                                onQuickLog = {
+                                    if (asrEntry != null) {
+                                        viewModel.deleteCompletedPrayer(asrEntry)
+                                    } else {
+                                        viewModel.logCompletedPrayer("Asr", "Fard", todayStr)
+                                    }
+                                }
+                            ) {
                                 showLogDialogForPrayer = "Asr"
                             }
                         }
                         item {
-                            PrayerTimeRow(name = "Maghrib", time = today.cleanMaghrib, icon = Icons.Default.WbTwilight, isHighlighted = highlightedPrayer == "Maghrib") {
+                            PrayerTimeRow(
+                                name = "Maghrib",
+                                time = today.cleanMaghrib,
+                                icon = Icons.Default.WbTwilight,
+                                isHighlighted = highlightedPrayer == "Maghrib",
+                                isPrayed = maghribEntry != null,
+                                onQuickLog = {
+                                    if (maghribEntry != null) {
+                                        viewModel.deleteCompletedPrayer(maghribEntry)
+                                    } else {
+                                        viewModel.logCompletedPrayer("Maghrib", "Fard", todayStr)
+                                    }
+                                }
+                            ) {
                                 showLogDialogForPrayer = "Maghrib"
                             }
                         }
                         item {
-                            PrayerTimeRow(name = "Isha", time = today.cleanIsha, icon = Icons.Default.Nightlight, isHighlighted = highlightedPrayer == "Isha") {
+                            PrayerTimeRow(
+                                name = "Isha",
+                                time = today.cleanIsha,
+                                icon = Icons.Default.Nightlight,
+                                isHighlighted = highlightedPrayer == "Isha",
+                                isPrayed = ishaEntry != null,
+                                onQuickLog = {
+                                    if (ishaEntry != null) {
+                                        viewModel.deleteCompletedPrayer(ishaEntry)
+                                    } else {
+                                        viewModel.logCompletedPrayer("Isha", "Fard", todayStr)
+                                    }
+                                }
+                            ) {
                                 showLogDialogForPrayer = "Isha"
                             }
                         }
@@ -883,6 +963,8 @@ fun PrayerTimeRow(
     time: String,
     icon: ImageVector,
     isHighlighted: Boolean,
+    isPrayed: Boolean = false,
+    onQuickLog: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null
 ) {
     val cardBgColor = if (isHighlighted) {
@@ -898,6 +980,32 @@ fun PrayerTimeRow(
     }
 
     val contentAlpha = if (isHighlighted) 1.0f else 0.5f
+
+    // Animating tracker circle size, color, and border color
+    val targetSize = if (isPrayed) 26.dp else 8.dp
+    val targetColor = if (isPrayed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+    val targetBorderColor = if (isPrayed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+
+    val animatedSize by animateDpAsState(
+        targetValue = targetSize,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "circleSize"
+    )
+
+    val animatedColor by animateColorAsState(
+        targetValue = targetColor,
+        animationSpec = tween(durationMillis = 250),
+        label = "circleColor"
+    )
+
+    val animatedBorderColor by animateColorAsState(
+        targetValue = targetBorderColor,
+        animationSpec = tween(durationMillis = 250),
+        label = "borderColor"
+    )
 
     val baseModifier = Modifier
         .fillMaxWidth()
@@ -917,7 +1025,7 @@ fun PrayerTimeRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 18.dp),
+                .padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -950,13 +1058,48 @@ fun PrayerTimeRow(
                 }
             }
 
-            Text(
-                text = time,
-                fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Normal,
-                fontSize = 18.sp,
-                fontFamily = FontFamily.Monospace,
-                color = tintColor.copy(alpha = contentAlpha)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End
+            ) {
+                Text(
+                    text = time,
+                    fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Normal,
+                    fontSize = 18.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = tintColor.copy(alpha = contentAlpha)
+                )
+
+                if (onQuickLog != null) {
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clickable { onQuickLog() }
+                            .testTag("quick_log_$name"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .border(
+                                    width = 2.dp,
+                                    color = animatedBorderColor,
+                                    shape = CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(animatedSize)
+                                    .clip(CircleShape)
+                                    .background(animatedColor)
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
