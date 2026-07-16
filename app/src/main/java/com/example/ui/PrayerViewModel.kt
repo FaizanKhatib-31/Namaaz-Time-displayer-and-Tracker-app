@@ -13,6 +13,7 @@ import com.example.data.PrayerTimeDao
 import com.example.data.PrayerTimeEntity
 import com.example.data.PrayerTimesApi
 import com.example.data.PrayerTimesRepository
+import com.example.data.CompletedPrayerEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -23,6 +24,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -115,6 +118,35 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         Pair(13, "Diyanet İşleri Başkanlığı, Turkey")
     )
 
+    val allCompletedPrayers: StateFlow<List<CompletedPrayerEntity>> by lazy {
+        repository.allCompletedPrayers
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyList()
+            )
+    }
+
+    fun logCompletedPrayer(prayerName: String, type: String, dateStr: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val entity = CompletedPrayerEntity(
+                prayerName = prayerName,
+                prayerType = type,
+                dateStr = dateStr,
+                timestamp = System.currentTimeMillis()
+            )
+            repository.insertCompletedPrayer(entity)
+            _messageFlow.emit("Logged $prayerName as $type")
+        }
+    }
+
+    fun deleteCompletedPrayer(entity: CompletedPrayerEntity) {
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.deleteCompletedPrayer(entity)
+            _messageFlow.emit("Removed ${entity.prayerName} record")
+        }
+    }
+
     init {
         // Build Retrofit & Room
         val logging = HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BODY }
@@ -129,9 +161,11 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
             .build()
 
         val api = retrofit.create(PrayerTimesApi::class.java)
-        val dao = AppDatabase.getDatabase(context).prayerTimeDao()
+        val db = AppDatabase.getDatabase(context)
+        val dao = db.prayerTimeDao()
+        val completedDao = db.completedPrayerDao()
         
-        repository = PrayerTimesRepository(dao, api)
+        repository = PrayerTimesRepository(dao, completedDao, api)
 
         // Observe data in Room database and refresh when needed
         observeAndFetchData()

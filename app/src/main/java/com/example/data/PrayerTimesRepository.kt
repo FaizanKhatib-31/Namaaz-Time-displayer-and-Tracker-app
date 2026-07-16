@@ -6,9 +6,28 @@ import java.util.Calendar
 
 class PrayerTimesRepository(
     private val prayerTimeDao: PrayerTimeDao,
+    private val completedPrayerDao: CompletedPrayerDao,
     private val prayerTimesApi: PrayerTimesApi
 ) {
     private val TAG = "PrayerTimesRepository"
+
+    val allCompletedPrayers: Flow<List<CompletedPrayerEntity>> = completedPrayerDao.getAllCompletedPrayersFlow()
+
+    suspend fun insertCompletedPrayer(completedPrayer: CompletedPrayerEntity) {
+        completedPrayerDao.insertCompletedPrayer(completedPrayer)
+    }
+
+    suspend fun deleteCompletedPrayer(completedPrayer: CompletedPrayerEntity) {
+        completedPrayerDao.deleteCompletedPrayer(completedPrayer)
+    }
+
+    suspend fun deleteCompletedPrayerById(id: Long) {
+        completedPrayerDao.deleteCompletedPrayerById(id)
+    }
+
+    suspend fun getCompletedPrayersForDate(dateStr: String): List<CompletedPrayerEntity> {
+        return completedPrayerDao.getCompletedPrayersForDate(dateStr)
+    }
 
     fun getPrayerTimesFlow(city: String, country: String, methodId: Int): Flow<List<PrayerTimeEntity>> {
         return prayerTimeDao.getPrayerTimesFlow(city, country, methodId)

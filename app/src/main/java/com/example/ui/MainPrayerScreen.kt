@@ -50,6 +50,8 @@ import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Nightlight
@@ -83,8 +85,25 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.TrendingDown
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.clickable
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -112,7 +131,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.example.alarm.DownloadState
 import com.example.alarm.SoundOption
 import com.example.data.PrayerTimeEntity
+import com.example.data.CompletedPrayerEntity
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -120,6 +141,11 @@ import java.util.Locale
 @Composable
 fun MainPrayerScreen(viewModel: PrayerViewModel) {
     val context = LocalContext.current
+
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val completedPrayers by viewModel.allCompletedPrayers.collectAsState()
+    var showLogDialogForPrayer by remember { mutableStateOf<String?>(null) }
 
     // Observe states from ViewModel
     val city by viewModel.city.collectAsState()
@@ -228,18 +254,104 @@ fun MainPrayerScreen(viewModel: PrayerViewModel) {
         }
     }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Namaz Times",
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 22.sp
-                    )
-                },
+    if (showLogDialogForPrayer != null) {
+        val prayerName = showLogDialogForPrayer!!
+        var selectedType by remember { mutableStateOf("Fard") }
+        val todayStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()) }
+        
+        AlertDialog(
+            onDismissRequest = { showLogDialogForPrayer = null },
+            title = { Text(text = "Log $prayerName") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(text = "Mark your prayer for today ($todayStr) as:")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedType = "Fard" }
+                            .padding(vertical = 4.dp)
+                    ) {
+                        RadioButton(selected = selectedType == "Fard", onClick = { selectedType = "Fard" })
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = "Fard (Obligatory)")
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedType = "Khaza" }
+                            .padding(vertical = 4.dp)
+                    ) {
+                        RadioButton(selected = selectedType == "Khaza", onClick = { selectedType = "Khaza" })
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = "Khaza / Qaza (Missed/Makeup)")
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.logCompletedPrayer(prayerName, selectedType, todayStr)
+                        showLogDialogForPrayer = null
+                    }
+                ) {
+                    Text(text = "Log")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogDialogForPrayer = null }) {
+                    Text(text = "Cancel")
+                }
+            }
+        )
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet(
+                drawerContainerColor = MaterialTheme.colorScheme.background,
+                modifier = Modifier.width(340.dp)
+            ) {
+                TrackerDrawerContent(
+                    completedPrayers = completedPrayers,
+                    onLogPrayer = { name, type, date -> viewModel.logCompletedPrayer(name, type, date) },
+                    onDeletePrayer = { entity -> viewModel.deleteCompletedPrayer(entity) },
+                    onCloseDrawer = { scope.launch { drawerState.close() } }
+                )
+            }
+        },
+        gesturesEnabled = true
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = "Namaz Times",
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 22.sp
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(
+                            onClick = {
+                                scope.launch {
+                                    drawerState.open()
+                                }
+                            },
+                            modifier = Modifier.testTag("menu_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Menu,
+                                contentDescription = "Open Tracker",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    },
                 actions = {
                     IconButton(
                         onClick = { viewModel.fetchPrayerTimesFromNetwork() },
@@ -345,22 +457,32 @@ fun MainPrayerScreen(viewModel: PrayerViewModel) {
                         val highlightedPrayer = nextPrayer?.name ?: ""
 
                         item {
-                            PrayerTimeRow(name = "Fajr", time = today.cleanFajr, icon = Icons.Default.Nightlight, isHighlighted = highlightedPrayer == "Fajr")
+                            PrayerTimeRow(name = "Fajr", time = today.cleanFajr, icon = Icons.Default.Nightlight, isHighlighted = highlightedPrayer == "Fajr") {
+                                showLogDialogForPrayer = "Fajr"
+                            }
                         }
                         item {
                             PrayerTimeRow(name = "Sunrise", time = today.cleanSunrise, icon = Icons.Default.WbTwilight, isHighlighted = highlightedPrayer == "Sunrise")
                         }
                         item {
-                            PrayerTimeRow(name = "Dhuhr", time = today.cleanDhuhr, icon = Icons.Default.WbSunny, isHighlighted = highlightedPrayer == "Dhuhr")
+                            PrayerTimeRow(name = "Dhuhr", time = today.cleanDhuhr, icon = Icons.Default.WbSunny, isHighlighted = highlightedPrayer == "Dhuhr") {
+                                showLogDialogForPrayer = "Dhuhr"
+                            }
                         }
                         item {
-                            PrayerTimeRow(name = "Asr", time = today.cleanAsr, icon = Icons.Default.Cloud, isHighlighted = highlightedPrayer == "Asr")
+                            PrayerTimeRow(name = "Asr", time = today.cleanAsr, icon = Icons.Default.Cloud, isHighlighted = highlightedPrayer == "Asr") {
+                                showLogDialogForPrayer = "Asr"
+                            }
                         }
                         item {
-                            PrayerTimeRow(name = "Maghrib", time = today.cleanMaghrib, icon = Icons.Default.WbTwilight, isHighlighted = highlightedPrayer == "Maghrib")
+                            PrayerTimeRow(name = "Maghrib", time = today.cleanMaghrib, icon = Icons.Default.WbTwilight, isHighlighted = highlightedPrayer == "Maghrib") {
+                                showLogDialogForPrayer = "Maghrib"
+                            }
                         }
                         item {
-                            PrayerTimeRow(name = "Isha", time = today.cleanIsha, icon = Icons.Default.Nightlight, isHighlighted = highlightedPrayer == "Isha")
+                            PrayerTimeRow(name = "Isha", time = today.cleanIsha, icon = Icons.Default.Nightlight, isHighlighted = highlightedPrayer == "Isha") {
+                                showLogDialogForPrayer = "Isha"
+                            }
                         }
                     }
                 }
@@ -609,6 +731,7 @@ fun MainPrayerScreen(viewModel: PrayerViewModel) {
             }
         }
     }
+    }
 }
 
 @Composable
@@ -759,7 +882,8 @@ fun PrayerTimeRow(
     name: String,
     time: String,
     icon: ImageVector,
-    isHighlighted: Boolean
+    isHighlighted: Boolean,
+    onClick: (() -> Unit)? = null
 ) {
     val cardBgColor = if (isHighlighted) {
         Color(0x1AD0BCFF) // bg-[#D0BCFF]/10
@@ -775,10 +899,17 @@ fun PrayerTimeRow(
 
     val contentAlpha = if (isHighlighted) 1.0f else 0.5f
 
+    val baseModifier = Modifier
+        .fillMaxWidth()
+        .testTag("prayer_row_$name")
+    val cardModifier = if (onClick != null) {
+        baseModifier.clickable { onClick() }
+    } else {
+        baseModifier
+    }
+
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("prayer_row_$name"),
+        modifier = cardModifier,
         colors = CardDefaults.cardColors(containerColor = cardBgColor),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -1097,4 +1228,442 @@ fun ErrorCard(message: String, onRetry: () -> Unit) {
 @Composable
 private fun borderModifierForWarning(): androidx.compose.foundation.BorderStroke {
     return androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+}
+
+@Composable
+fun TrackerDrawerContent(
+    completedPrayers: List<CompletedPrayerEntity>,
+    onLogPrayer: (String, String, String) -> Unit,
+    onDeletePrayer: (CompletedPrayerEntity) -> Unit,
+    onCloseDrawer: () -> Unit
+) {
+    val standardPrayers = remember { listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha") }
+    val availableMonths = remember(completedPrayers) {
+        val months = completedPrayers.map { it.dateStr.take(7) }.distinct().toMutableList()
+        val todayMonth = SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date())
+        if (!months.contains(todayMonth)) {
+            months.add(0, todayMonth)
+        }
+        months.sortedDescending()
+    }
+    var selectedMonth by remember(availableMonths) { mutableStateOf(availableMonths.firstOrNull() ?: "") }
+    val currentIndex = availableMonths.indexOf(selectedMonth)
+
+    val monthlyStats = remember(completedPrayers, selectedMonth) {
+        val filtered = completedPrayers.filter { it.dateStr.startsWith(selectedMonth) }
+        val counts = standardPrayers.associateWith { name ->
+            filtered.count { it.prayerName.equals(name, ignoreCase = true) }
+        }
+        val nonZeroCounts = counts.filter { it.value > 0 }
+        val most = if (nonZeroCounts.isEmpty()) {
+            emptyList()
+        } else {
+            val maxVal = nonZeroCounts.values.maxOrNull() ?: 0
+            nonZeroCounts.filter { it.value == maxVal }.keys.toList()
+        }
+        val least = if (counts.isEmpty()) {
+            emptyList()
+        } else {
+            val minVal = counts.values.minOrNull() ?: 0
+            counts.filter { it.value == minVal }.keys.toList()
+        }
+        val totalCount = filtered.size
+        val fardCount = filtered.count { it.prayerType.equals("Fard", ignoreCase = true) }
+        val khazaCount = filtered.count { it.prayerType.equals("Khaza", ignoreCase = true) }
+
+        object {
+            val counts = counts
+            val total = totalCount
+            val fard = fardCount
+            val khaza = khazaCount
+            val mostPrayed = most
+            val leastPrayed = least
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Drawer Header
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+            ) {
+                Text(
+                    text = "Prayer Tracker",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Swipe right or tap outside to close",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline
+                )
+            }
+        }
+
+        // Monthly Statistics Card
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = RoundedCornerShape(24.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Monthly Stats",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+
+                    // Month Selector
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            enabled = currentIndex < availableMonths.size - 1,
+                            onClick = { selectedMonth = availableMonths[currentIndex + 1] }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowLeft,
+                                contentDescription = "Previous Month",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Text(
+                            text = formatMonthStr(selectedMonth),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        IconButton(
+                            enabled = currentIndex > 0,
+                            onClick = { selectedMonth = availableMonths[currentIndex - 1] }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowRight,
+                                contentDescription = "Next Month",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+
+                    // Stats Overview Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(text = "Total", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                            Text(text = "${monthlyStats.total}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(text = "Fard", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                            Text(text = "${monthlyStats.fard}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(text = "Khaza", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                            Text(text = "${monthlyStats.khaza}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.tertiary)
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    // Most and Least Prayed info
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(imageVector = Icons.Default.TrendingUp, contentDescription = "Most", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(text = "Most Prayed", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                            }
+                            Text(
+                                text = if (monthlyStats.mostPrayed.isEmpty()) "None" else monthlyStats.mostPrayed.joinToString(", "),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(imageVector = Icons.Default.TrendingDown, contentDescription = "Least", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(text = "Least Prayed", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.outline)
+                            }
+                            Text(
+                                text = if (monthlyStats.leastPrayed.isEmpty() || monthlyStats.total == 0) "None" else monthlyStats.leastPrayed.joinToString(", "),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    // Prayer Breakdown list
+                    Text(
+                        text = "Prayer Breakdown",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+
+                    standardPrayers.forEach { prayerName ->
+                        val totalPrayerCount = monthlyStats.counts[prayerName] ?: 0
+                        val prayerFard = completedPrayers.filter { it.dateStr.startsWith(selectedMonth) && it.prayerName.equals(prayerName, ignoreCase = true) && it.prayerType.equals("Fard", ignoreCase = true) }.size
+                        val prayerKhaza = completedPrayers.filter { it.dateStr.startsWith(selectedMonth) && it.prayerName.equals(prayerName, ignoreCase = true) && it.prayerType.equals("Khaza", ignoreCase = true) }.size
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(text = prayerName, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(text = "$prayerFard F", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                                Text(text = "$prayerKhaza K", fontSize = 12.sp, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.SemiBold)
+                                Text(text = "($totalPrayerCount total)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Manual Logger Card
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = RoundedCornerShape(24.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Log Prayer Manually",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+
+                    var logPrayerName by remember { mutableStateOf("Fajr") }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        standardPrayers.forEach { name ->
+                            val isSelected = logPrayerName == name
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
+                                    .clickable { logPrayerName = name }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = name,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    var logType by remember { mutableStateOf("Fard") }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.clickable { logType = "Fard" }
+                        ) {
+                            RadioButton(selected = logType == "Fard", onClick = { logType = "Fard" })
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(text = "Fard", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.clickable { logType = "Khaza" }
+                        ) {
+                            RadioButton(selected = logType == "Khaza", onClick = { logType = "Khaza" })
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(text = "Khaza", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+
+                    val todayStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()) }
+                    val yesterdayStr = remember {
+                        val cal = Calendar.getInstance()
+                        cal.add(Calendar.DAY_OF_YEAR, -1)
+                        SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(cal.time)
+                    }
+                    var logDateStr by remember { mutableStateOf(todayStr) }
+
+                    OutlinedTextField(
+                        value = logDateStr,
+                        onValueChange = { logDateStr = it },
+                        label = { Text("Date (yyyy-MM-dd)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        ),
+                        singleLine = true
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { logDateStr = todayStr },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.outlineVariant, contentColor = MaterialTheme.colorScheme.onSurface),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("Today", fontSize = 12.sp)
+                        }
+                        Button(
+                            onClick = { logDateStr = yesterdayStr },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.outlineVariant, contentColor = MaterialTheme.colorScheme.onSurface),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("Yesterday", fontSize = 12.sp)
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            if (logDateStr.matches(Regex("\\d{4}-\\d{2}-\\d{2}"))) {
+                                onLogPrayer(logPrayerName, logType, logDateStr)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Log Completed Prayer")
+                    }
+                }
+            }
+        }
+
+        // Recent Logs Title
+        item {
+            Text(
+                text = "Recent Logs History",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 24.dp),
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
+
+        if (completedPrayers.isEmpty()) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No prayers logged yet.\nTap on today's timings or log manually above!",
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+            }
+        } else {
+            items(completedPrayers.take(15)) { prayer ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(if (prayer.prayerType == "Fard") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = prayer.prayerName,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                            }
+                            Text(
+                                text = "${prayer.prayerType} • ${prayer.dateStr}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                        }
+                        IconButton(onClick = { onDeletePrayer(prayer) }) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Delete entry",
+                                tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fun formatMonthStr(monthYearStr: String): String {
+    if (monthYearStr.isEmpty()) return ""
+    return try {
+        val sdfSource = SimpleDateFormat("yyyy-MM", Locale.getDefault())
+        val sdfDest = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
+        val date = sdfSource.parse(monthYearStr)
+        if (date != null) sdfDest.format(date) else monthYearStr
+    } catch (e: Exception) {
+        monthYearStr
+    }
 }

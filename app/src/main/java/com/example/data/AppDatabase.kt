@@ -5,9 +5,10 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [PrayerTimeEntity::class], version = 1, exportSchema = false)
+@Database(entities = [PrayerTimeEntity::class, CompletedPrayerEntity::class], version = 2, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun prayerTimeDao(): PrayerTimeDao
+    abstract fun completedPrayerDao(): CompletedPrayerDao
 
     companion object {
         @Volatile
