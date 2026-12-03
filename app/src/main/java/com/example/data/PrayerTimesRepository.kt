@@ -24,6 +24,7 @@ class PrayerTimesRepository(
 
     /**
      * Refreshes the local database cache by fetching prayer times for the specified month and year.
+     * Returns resolved city coordinates (latitude, longitude) when available for Qibla fallback.
      */
     suspend fun refreshPrayerTimes(
         year: Int,
@@ -31,7 +32,7 @@ class PrayerTimesRepository(
         city: String,
         country: String,
         methodId: Int
-    ): Result<Unit> {
+    ): Result<Pair<Double, Double>?> {
         if (methodId == 99) {
             return fetchIslamicFinderIndiaPrayerTimes(year, month, city, country)
         }
@@ -44,8 +45,10 @@ class PrayerTimesRepository(
                 country = country,
                 method = methodId
             )
-            
+
             if (response.code == 200) {
+                val firstMeta = response.data.firstOrNull()?.meta
+                val resolvedCoords = firstMeta?.let { it.latitude to it.longitude }
                 val entities = response.data.map { dayData ->
                     PrayerTimeEntity(
                         dateStr = dayData.date.gregorian.date, // DD-MM-YYYY
@@ -64,11 +67,11 @@ class PrayerTimesRepository(
                         methodId = methodId
                     )
                 }
-                
+
                 if (entities.isNotEmpty()) {
                     prayerTimeDao.insertPrayerTimes(entities)
                     Log.d(TAG, "Successfully cached ${entities.size} prayer times.")
-                    Result.success(Unit)
+                    Result.success(resolvedCoords)
                 } else {
                     Result.failure(Exception("No prayer data received in Aladhan API response"))
                 }
@@ -86,7 +89,7 @@ class PrayerTimesRepository(
         month: Int,
         city: String,
         country: String
-    ): Result<Unit> {
+    ): Result<Pair<Double, Double>?> {
         return try {
             val urlString = "https://www.islamicfinder.org/world/india/1275339/mumbai-prayer-times/"
             Log.d(TAG, "Fetching Islamic Finder India prayer times from $urlString")
@@ -101,7 +104,8 @@ class PrayerTimesRepository(
             if (entities.isNotEmpty()) {
                 prayerTimeDao.insertPrayerTimes(entities)
                 Log.d(TAG, "Successfully cached ${entities.size} Islamic Finder prayer times for Mumbai.")
-                Result.success(Unit)
+                // Mumbai coordinates for Islamic Finder India option
+                Result.success(19.0760 to 72.8777)
             } else {
                 Result.failure(Exception("Could not parse prayer times from Islamic Finder"))
             }

@@ -1,18 +1,42 @@
 <resources>
     <string name="app_name">Namaz Times</string>
+    <string name="nav_salat">Salat</string>
+    <string name="nav_tasbih">Tasbih</string>
+    <string name="nav_qibla">Qibla</string>
+
     <string name="current_namaaz_badge">CURRENT NAMAAZ</string>
     <string name="between_prayers_badge">BETWEEN PRAYERS</string>
-    <string name="beginning_time_label">BEGINNING TIME</string>
-    <string name="ending_time_label">ENDING TIME</string>
-    <string name="todays_timings_title">Today\'s Timings</string>
+    <string name="beginning_time_label">BEGINS</string>
+    <string name="ending_time_label">ENDS</string>
+    <string name="todays_timings_title">Daily Salat</string>
+    <string name="refresh_timings_cd">Refresh prayer timings</string>
+
+    <string name="hadith_tap_to_read">Tap to read full narration</string>
+    <string name="hadith_close_cd">Close full hadith</string>
+    <string name="hadith_narrator_prefix">Narrated by</string>
+
     <string name="tasbih_title">Tasbih</string>
-    <string name="tasbih_subtitle">Count your duas</string>
-    <string name="tasbih_duas_read_label">Duas Read</string>
+    <string name="tasbih_subtitle">Count your daily duas &amp; dhikr</string>
+    <string name="tasbih_duas_read_label">DUAS READ</string>
     <string name="tasbih_plus_cd">Add one dua</string>
     <string name="tasbih_minus_cd">Subtract one dua</string>
     <string name="tasbih_reset_label">Reset</string>
-    <string name="tasbih_reset_dialog_title">Reset Tasbih?</string>
-    <string name="tasbih_reset_dialog_message">This will reset your dua count back to 0.</string>
-    <string name="tasbih_cancel_label">Cancel</string>
+    <string name="tasbih_haptic_title">Haptic Feedback</string>
+    <string name="tasbih_haptic_subtitle">Vibrate gently on each count</string>
+
+    <string name="qibla_title">Qibla</string>
+    <string name="qibla_subtitle">Direction to the Kaaba in Makkah</string>
+    <string name="qibla_facing_badge">FACING QIBLA</string>
+    <string name="qibla_align_prompt">Rotate device to align with Kaaba</string>
+    <string name="qibla_bearing_label">Qibla Bearing</string>
+    <string name="qibla_heading_label">Device Heading</string>
+    <string name="qibla_distance_label">Distance to Makkah</string>
+    <string name="qibla_source_gps">Live GPS</string>
+    <string name="qibla_enable_gps">Use Live GPS</string>
+    <string name="qibla_refresh_gps_cd">Refresh GPS location</string>
+    <string name="qibla_calibrate_tip">Low compass accuracy — move your phone in a figure-8 motion to calibrate.</string>
+    <string name="qibla_no_sensor_title">Compass Sensor Unavailable</string>
+    <string name="qibla_no_sensor_body">This device does not provide a magnetic or rotation sensor. You can still use the calculated Qibla bearing angle shown below.</string>
+
     <string name="back_cd">Navigate back</string>
 </resources>

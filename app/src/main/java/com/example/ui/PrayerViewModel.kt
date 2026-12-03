@@ -10,6 +10,10 @@ import com.example.data.AppDatabase
 import com.example.data.PrayerTimeEntity
 import com.example.data.PrayerTimesApi
 import com.example.data.PrayerTimesRepository
+import com.example.data.SahihHadith
+import com.example.data.SahihHadithManager
+import com.example.qibla.CityCoordinateFallback
+import com.example.qibla.QiblaCalculator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -41,6 +45,28 @@ sealed class PrayerUiState {
     data class Error(val message: String) : PrayerUiState()
 }
 
+enum class DayPhase {
+    FAJR,
+    DUHA,
+    DHUHR,
+    ASR,
+    MAGHRIB,
+    ISHA
+}
+
+data class PrayerArcMarker(
+    val name: String,
+    val position: Float,
+    val isPassed: Boolean,
+    val isCurrent: Boolean
+)
+
+data class SunArcState(
+    val phase: DayPhase,
+    val sunProgress: Float,
+    val markers: List<PrayerArcMarker>
+)
+
 data class CurrentPrayerInfo(
     val name: String,
     val isBetweenPrayers: Boolean,
@@ -48,7 +74,17 @@ data class CurrentPrayerInfo(
     val endTimeStr: String,
     val formattedRemaining: String,
     val remainingPrefix: String,
-    val highlightedRowName: String
+    val highlightedRowName: String,
+    val phase: DayPhase
+)
+
+data class QiblaLocationState(
+    val latitude: Double,
+    val longitude: Double,
+    val isUsingGps: Boolean,
+    val locationLabel: String,
+    val qiblaBearing: Double,
+    val distanceKm: Double
 )
 
 class PrayerViewModel(application: Application) : AndroidViewModel(application) {
@@ -57,10 +93,14 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
 
     companion object {
         private const val KEY_TASBIH_COUNT = "tasbih_count"
+        private const val KEY_TASBIH_HAPTIC = "tasbih_haptic_enabled"
+        private const val KEY_CITY_LAT = "city_latitude"
+        private const val KEY_CITY_LON = "city_longitude"
     }
 
-    // SharedPreferences for settings & persistent Tasbih counter
+    // SharedPreferences for settings, persistent Tasbih counter, Hadith rotation & city coordinates
     private val prefs = context.getSharedPreferences("namaz_settings", Context.MODE_PRIVATE)
+    private val hadithManager = SahihHadithManager(prefs)
 
     // Alarm Scheduler
     private val alarmScheduler = PrayerAlarmScheduler(context)
@@ -84,17 +124,47 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _notifyEnabled = MutableStateFlow(prefs.getBoolean("notify_enabled", true))
     val notifyEnabled: StateFlow<Boolean> = _notifyEnabled.asStateFlow()
 
-    // Persistent Tasbih Counter
+    // Persistent Tasbih Counter & Optional Haptic Toggle
     private val _tasbihCount = MutableStateFlow(prefs.getInt(KEY_TASBIH_COUNT, 0).coerceAtLeast(0))
     val tasbihCount: StateFlow<Int> = _tasbihCount.asStateFlow()
+
+    private val _tasbihHapticEnabled = MutableStateFlow(prefs.getBoolean(KEY_TASBIH_HAPTIC, true))
+    val tasbihHapticEnabled: StateFlow<Boolean> = _tasbihHapticEnabled.asStateFlow()
+
+    // Non-Repeating Daily Sahih Hadith
+    private var lastHadithDateKey: String = getCurrentDateStr(0)
+    private val _dailyHadith = MutableStateFlow(hadithManager.getDailyHadith(lastHadithDateKey))
+    val dailyHadith: StateFlow<SahihHadith> = _dailyHadith.asStateFlow()
 
     // UI State
     private val _uiState = MutableStateFlow<PrayerUiState>(PrayerUiState.Loading)
     val uiState: StateFlow<PrayerUiState> = _uiState.asStateFlow()
 
-    // Real-Time Current Prayer Window State
+    // Real-Time Current Prayer Window & Sun-Arc Visual State
     private val _currentPrayer = MutableStateFlow<CurrentPrayerInfo?>(null)
     val currentPrayer: StateFlow<CurrentPrayerInfo?> = _currentPrayer.asStateFlow()
+
+    private val _sunArcState = MutableStateFlow(
+        SunArcState(
+            phase = DayPhase.DHUHR,
+            sunProgress = 0.5f,
+            markers = listOf(
+                PrayerArcMarker("Fajr", 0.08f, isPassed = false, isCurrent = false),
+                PrayerArcMarker("Dhuhr", 0.48f, isPassed = false, isCurrent = true),
+                PrayerArcMarker("Asr", 0.67f, isPassed = false, isCurrent = false),
+                PrayerArcMarker("Maghrib", 0.84f, isPassed = false, isCurrent = false),
+                PrayerArcMarker("Isha", 0.94f, isPassed = false, isCurrent = false)
+            )
+        )
+    )
+    val sunArcState: StateFlow<SunArcState> = _sunArcState.asStateFlow()
+
+    // Qibla Location State (Live GPS with Selected City Fallback)
+    private var liveGpsCoords: Pair<Double, Double>? = null
+    private var cityFallbackCoords: Pair<Double, Double> = loadSavedCityCoords()
+
+    private val _qiblaLocation = MutableStateFlow(buildQiblaLocationState())
+    val qiblaLocation: StateFlow<QiblaLocationState> = _qiblaLocation.asStateFlow()
 
     // Toast/Message channels
     private val _messageFlow = MutableSharedFlow<String>()
@@ -156,6 +226,66 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         prefs.edit().putInt(KEY_TASBIH_COUNT, 0).apply()
     }
 
+    fun toggleTasbihHaptic(enabled: Boolean) {
+        _tasbihHapticEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_TASBIH_HAPTIC, enabled).apply()
+    }
+
+    // --- QIBLA LOCATION UPDATES ---
+
+    fun updateGpsLocation(latitude: Double, longitude: Double) {
+        liveGpsCoords = latitude to longitude
+        _qiblaLocation.value = buildQiblaLocationState()
+    }
+
+    fun clearGpsLocation() {
+        liveGpsCoords = null
+        _qiblaLocation.value = buildQiblaLocationState()
+    }
+
+    private fun saveCityCoords(latitude: Double, longitude: Double) {
+        cityFallbackCoords = latitude to longitude
+        prefs.edit()
+            .putString(KEY_CITY_LAT, latitude.toString())
+            .putString(KEY_CITY_LON, longitude.toString())
+            .apply()
+        _qiblaLocation.value = buildQiblaLocationState()
+    }
+
+    private fun loadSavedCityCoords(): Pair<Double, Double> {
+        val savedLat = prefs.getString(KEY_CITY_LAT, null)?.toDoubleOrNull()
+        val savedLon = prefs.getString(KEY_CITY_LON, null)?.toDoubleOrNull()
+        return if (savedLat != null && savedLon != null) {
+            savedLat to savedLon
+        } else {
+            CityCoordinateFallback.resolve(_city.value)
+        }
+    }
+
+    private fun buildQiblaLocationState(): QiblaLocationState {
+        val gps = liveGpsCoords
+        val (lat, lon) = gps ?: cityFallbackCoords
+        val usingGps = gps != null
+        val formattedCity = _city.value.replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString()
+        }
+        val label = if (usingGps) {
+            "Live GPS"
+        } else {
+            "$formattedCity, ${_country.value}"
+        }
+        return QiblaLocationState(
+            latitude = lat,
+            longitude = lon,
+            isUsingGps = usingGps,
+            locationLabel = label,
+            qiblaBearing = QiblaCalculator.calculateQiblaBearing(lat, lon),
+            distanceKm = QiblaCalculator.calculateDistanceKm(lat, lon)
+        )
+    }
+
+    // --- DATA OBSERVATION & NETWORK FETCH ---
+
     private fun observeAndFetchData() {
         dbCollectionJob?.cancel()
         dbCollectionJob = viewModelScope.launch(Dispatchers.IO) {
@@ -215,8 +345,11 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
             )
 
             result.fold(
-                onSuccess = {
+                onSuccess = { resolvedCoords ->
                     Log.d(TAG, "Successfully updated database cache.")
+                    resolvedCoords?.let { (lat, lon) ->
+                        saveCityCoords(lat, lon)
+                    }
                     _messageFlow.emit("Prayer times updated successfully!")
                 },
                 onFailure = { error ->
@@ -241,6 +374,9 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
             .putString("city", formattedCity)
             .putString("country", formattedCountry)
             .apply()
+
+        val fallback = CityCoordinateFallback.resolve(formattedCity)
+        saveCityCoords(fallback.first, fallback.second)
 
         viewModelScope.launch {
             _city.value = formattedCity
@@ -283,12 +419,17 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    // --- CURRENT PRAYER WINDOW TICKER ---
+    // --- CURRENT PRAYER WINDOW & SOLAR ARC TICKER ---
 
     private fun startClockTicker() {
         countdownJob?.cancel()
         countdownJob = viewModelScope.launch(Dispatchers.Default) {
             while (true) {
+                val todayKey = getCurrentDateStr(0)
+                if (todayKey != lastHadithDateKey) {
+                    lastHadithDateKey = todayKey
+                    _dailyHadith.value = hadithManager.getDailyHadith(todayKey)
+                }
                 calculateCurrentPrayerWindow()
                 delay(1000)
             }
@@ -331,7 +472,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                     endTimeStr = timeFormatter.format(fajrCal.time),
                     formattedRemaining = formatMillisToTime(remaining),
                     remainingPrefix = "Ends in",
-                    highlightedRowName = "Isha"
+                    highlightedRowName = "Isha",
+                    phase = DayPhase.ISHA
                 )
             }
             now.before(sunriseCal) -> {
@@ -343,7 +485,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                     endTimeStr = timeFormatter.format(sunriseCal.time),
                     formattedRemaining = formatMillisToTime(remaining),
                     remainingPrefix = "Ends in",
-                    highlightedRowName = "Fajr"
+                    highlightedRowName = "Fajr",
+                    phase = DayPhase.FAJR
                 )
             }
             now.before(dhuhrCal) -> {
@@ -355,7 +498,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                     endTimeStr = timeFormatter.format(dhuhrCal.time),
                     formattedRemaining = formatMillisToTime(remaining),
                     remainingPrefix = "Dhuhr in",
-                    highlightedRowName = "Sunrise"
+                    highlightedRowName = "",
+                    phase = DayPhase.DUHA
                 )
             }
             now.before(asrCal) -> {
@@ -367,7 +511,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                     endTimeStr = timeFormatter.format(asrCal.time),
                     formattedRemaining = formatMillisToTime(remaining),
                     remainingPrefix = "Ends in",
-                    highlightedRowName = "Dhuhr"
+                    highlightedRowName = "Dhuhr",
+                    phase = DayPhase.DHUHR
                 )
             }
             now.before(maghribCal) -> {
@@ -379,7 +524,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                     endTimeStr = timeFormatter.format(maghribCal.time),
                     formattedRemaining = formatMillisToTime(remaining),
                     remainingPrefix = "Ends in",
-                    highlightedRowName = "Asr"
+                    highlightedRowName = "Asr",
+                    phase = DayPhase.ASR
                 )
             }
             now.before(ishaCal) -> {
@@ -391,7 +537,8 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                     endTimeStr = timeFormatter.format(ishaCal.time),
                     formattedRemaining = formatMillisToTime(remaining),
                     remainingPrefix = "Ends in",
-                    highlightedRowName = "Maghrib"
+                    highlightedRowName = "Maghrib",
+                    phase = DayPhase.MAGHRIB
                 )
             }
             else -> {
@@ -405,12 +552,88 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                     endTimeStr = timeFormatter.format(endCal.time),
                     formattedRemaining = formatMillisToTime(remaining),
                     remainingPrefix = "Ends in",
-                    highlightedRowName = "Isha"
+                    highlightedRowName = "Isha",
+                    phase = DayPhase.ISHA
                 )
             }
         }
 
         _currentPrayer.value = info
+        _sunArcState.value = computeSunArcState(
+            nowMillis = now.timeInMillis,
+            fajrMillis = fajrCal.timeInMillis,
+            dhuhrMillis = dhuhrCal.timeInMillis,
+            asrMillis = asrCal.timeInMillis,
+            maghribMillis = maghribCal.timeInMillis,
+            ishaMillis = ishaCal.timeInMillis,
+            activeInfo = info
+        )
+    }
+
+    private fun computeSunArcState(
+        nowMillis: Long,
+        fajrMillis: Long,
+        dhuhrMillis: Long,
+        asrMillis: Long,
+        maghribMillis: Long,
+        ishaMillis: Long,
+        activeInfo: CurrentPrayerInfo
+    ): SunArcState {
+        // Span the semi-circle smoothly from slightly before Fajr to slightly after Isha
+        // so Fajr sits near the left dawn horizon, Dhuhr near the top apex, Maghrib near sunset, and Isha near right twilight.
+        val bufferMs = 45L * 60L * 1000L // 45 minutes visual horizon margin
+        val arcStartMs = fajrMillis - bufferMs
+        val arcEndMs = ishaMillis + bufferMs
+        val spanMs = (arcEndMs - arcStartMs).coerceAtLeast(1L).toDouble()
+
+        fun mapToArc(millis: Long): Float {
+            return ((millis - arcStartMs) / spanMs).toFloat().coerceIn(0.04f, 0.96f)
+        }
+
+        val sunProgress = when {
+            nowMillis < arcStartMs -> 0.04f
+            nowMillis > arcEndMs -> 0.96f
+            else -> mapToArc(nowMillis)
+        }
+
+        val markers = listOf(
+            PrayerArcMarker(
+                name = "Fajr",
+                position = mapToArc(fajrMillis),
+                isPassed = nowMillis >= fajrMillis,
+                isCurrent = activeInfo.highlightedRowName == "Fajr"
+            ),
+            PrayerArcMarker(
+                name = "Dhuhr",
+                position = mapToArc(dhuhrMillis),
+                isPassed = nowMillis >= dhuhrMillis,
+                isCurrent = activeInfo.highlightedRowName == "Dhuhr"
+            ),
+            PrayerArcMarker(
+                name = "Asr",
+                position = mapToArc(asrMillis),
+                isPassed = nowMillis >= asrMillis,
+                isCurrent = activeInfo.highlightedRowName == "Asr"
+            ),
+            PrayerArcMarker(
+                name = "Maghrib",
+                position = mapToArc(maghribMillis),
+                isPassed = nowMillis >= maghribMillis,
+                isCurrent = activeInfo.highlightedRowName == "Maghrib"
+            ),
+            PrayerArcMarker(
+                name = "Isha",
+                position = mapToArc(ishaMillis),
+                isPassed = nowMillis >= ishaMillis,
+                isCurrent = activeInfo.highlightedRowName == "Isha"
+            )
+        )
+
+        return SunArcState(
+            phase = activeInfo.phase,
+            sunProgress = sunProgress,
+            markers = markers
+        )
     }
 
     private fun buildPrayerCalendar(entity: PrayerTimeEntity, timeString: String): Calendar? {
