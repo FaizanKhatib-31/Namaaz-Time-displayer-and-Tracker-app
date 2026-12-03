@@ -32,15 +32,11 @@
             </intent-filter>
         </activity>
 
-        <!-- Receiver for handling Adhan/Chime Alarms and Notification Action clicks -->
+        <!-- Receiver for handling Namaz Reminder Alarms -->
         <receiver
             android:name=".alarm.AlarmReceiver"
             android:enabled="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="com.example.ACTION_MUTE_SOUND" />
-            </intent-filter>
-        </receiver>
+            android:exported="false" />
 
         <!-- Receiver for Rescheduling alarms automatically on system reboot -->
         <receiver

@@ -1,3 +1,18 @@
 <resources>
     <string name="app_name">Namaz Times</string>
+    <string name="current_namaaz_badge">CURRENT NAMAAZ</string>
+    <string name="between_prayers_badge">BETWEEN PRAYERS</string>
+    <string name="beginning_time_label">BEGINNING TIME</string>
+    <string name="ending_time_label">ENDING TIME</string>
+    <string name="todays_timings_title">Today\'s Timings</string>
+    <string name="tasbih_title">Tasbih</string>
+    <string name="tasbih_subtitle">Count your duas</string>
+    <string name="tasbih_duas_read_label">Duas Read</string>
+    <string name="tasbih_plus_cd">Add one dua</string>
+    <string name="tasbih_minus_cd">Subtract one dua</string>
+    <string name="tasbih_reset_label">Reset</string>
+    <string name="tasbih_reset_dialog_title">Reset Tasbih?</string>
+    <string name="tasbih_reset_dialog_message">This will reset your dua count back to 0.</string>
+    <string name="tasbih_cancel_label">Cancel</string>
+    <string name="back_cd">Navigate back</string>
 </resources>
