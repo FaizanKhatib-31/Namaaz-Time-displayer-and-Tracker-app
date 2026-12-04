@@ -21,8 +21,25 @@
     <string name="tasbih_plus_cd">Add one dua</string>
     <string name="tasbih_minus_cd">Subtract one dua</string>
     <string name="tasbih_reset_label">Reset</string>
-    <string name="tasbih_haptic_title">Haptic Feedback</string>
-    <string name="tasbih_haptic_subtitle">Vibrate gently on each count</string>
+
+    <string name="masjid_square_label">MASJID</string>
+    <string name="masjid_add_preset_short">Add Masjid</string>
+    <string name="masjid_tap_to_switch">Tap to switch</string>
+    <string name="masjid_tap_to_add">Tap to add times</string>
+    <string name="masjid_presets_title">Local Masjid Presets</string>
+    <string name="masjid_presets_subtitle">Select or create saved Jama\'at timings</string>
+    <string name="masjid_close_cd">Close masjid presets</string>
+    <string name="masjid_empty_title">No Masjid Presets Yet</string>
+    <string name="masjid_empty_body">Create a preset to save your local masjid\'s Jama\'at timings and switch anytime.</string>
+    <string name="masjid_create_new_preset">Create New Preset</string>
+    <string name="masjid_hide_jamaat">None (Hide Jama\'at Times)</string>
+    <string name="masjid_new_preset_title">New Masjid Preset</string>
+    <string name="masjid_edit_preset_title">Edit Masjid Preset</string>
+    <string name="masjid_name_label">Masjid / Preset Name</string>
+    <string name="masjid_jamaat_section_title">Jama\'at Timings (type or tap clock)</string>
+    <string name="masjid_save_preset">Save &amp; Select Preset</string>
+    <string name="masjid_edit_cd">Edit preset</string>
+    <string name="masjid_delete_cd">Delete preset</string>
 
     <string name="qibla_title">Qibla</string>
     <string name="qibla_subtitle">Direction to the Kaaba in Makkah</string>

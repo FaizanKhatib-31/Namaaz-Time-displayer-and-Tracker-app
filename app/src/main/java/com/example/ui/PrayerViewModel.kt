@@ -7,6 +7,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.alarm.PrayerAlarmScheduler
 import com.example.data.AppDatabase
+import com.example.data.MasjidPreset
+import com.example.data.MasjidPresetRepository
 import com.example.data.PrayerTimeEntity
 import com.example.data.PrayerTimesApi
 import com.example.data.PrayerTimesRepository
@@ -93,14 +95,14 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
 
     companion object {
         private const val KEY_TASBIH_COUNT = "tasbih_count"
-        private const val KEY_TASBIH_HAPTIC = "tasbih_haptic_enabled"
         private const val KEY_CITY_LAT = "city_latitude"
         private const val KEY_CITY_LON = "city_longitude"
     }
 
-    // SharedPreferences for settings, persistent Tasbih counter, Hadith rotation & city coordinates
+    // SharedPreferences for settings, persistent Tasbih counter, Hadith rotation, presets & city coordinates
     private val prefs = context.getSharedPreferences("namaz_settings", Context.MODE_PRIVATE)
     private val hadithManager = SahihHadithManager(prefs)
+    private val masjidPresetRepository = MasjidPresetRepository(prefs)
 
     // Alarm Scheduler
     private val alarmScheduler = PrayerAlarmScheduler(context)
@@ -124,12 +126,20 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     private val _notifyEnabled = MutableStateFlow(prefs.getBoolean("notify_enabled", true))
     val notifyEnabled: StateFlow<Boolean> = _notifyEnabled.asStateFlow()
 
-    // Persistent Tasbih Counter & Optional Haptic Toggle
+    // Persistent Tasbih Counter
     private val _tasbihCount = MutableStateFlow(prefs.getInt(KEY_TASBIH_COUNT, 0).coerceAtLeast(0))
     val tasbihCount: StateFlow<Int> = _tasbihCount.asStateFlow()
 
-    private val _tasbihHapticEnabled = MutableStateFlow(prefs.getBoolean(KEY_TASBIH_HAPTIC, true))
-    val tasbihHapticEnabled: StateFlow<Boolean> = _tasbihHapticEnabled.asStateFlow()
+    // Local Masjid Timings Presets
+    private val _masjidPresets = MutableStateFlow(masjidPresetRepository.loadPresets())
+    val masjidPresets: StateFlow<List<MasjidPreset>> = _masjidPresets.asStateFlow()
+
+    private val _selectedMasjidPresetId = MutableStateFlow(
+        masjidPresetRepository.loadSelectedPresetId()?.takeIf { id ->
+            _masjidPresets.value.any { it.id == id }
+        }
+    )
+    val selectedMasjidPresetId: StateFlow<String?> = _selectedMasjidPresetId.asStateFlow()
 
     // Non-Repeating Daily Sahih Hadith
     private var lastHadithDateKey: String = getCurrentDateStr(0)
@@ -226,9 +236,47 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         prefs.edit().putInt(KEY_TASBIH_COUNT, 0).apply()
     }
 
-    fun toggleTasbihHaptic(enabled: Boolean) {
-        _tasbihHapticEnabled.value = enabled
-        prefs.edit().putBoolean(KEY_TASBIH_HAPTIC, enabled).apply()
+    // --- LOCAL MASJID PRESET ACTIONS ---
+
+    fun selectMasjidPreset(presetId: String?) {
+        val validId = presetId?.takeIf { id -> _masjidPresets.value.any { it.id == id } }
+        _selectedMasjidPresetId.value = validId
+        masjidPresetRepository.saveSelectedPresetId(validId)
+    }
+
+    fun saveMasjidPreset(preset: MasjidPreset, selectAfterSave: Boolean = true) {
+        val cleaned = preset.copy(
+            name = preset.name.trim(),
+            fajrJamaat = preset.fajrJamaat.trim(),
+            dhuhrJamaat = preset.dhuhrJamaat.trim(),
+            asrJamaat = preset.asrJamaat.trim(),
+            maghribJamaat = preset.maghribJamaat.trim(),
+            ishaJamaat = preset.ishaJamaat.trim()
+        )
+        if (cleaned.name.isBlank()) return
+
+        val current = _masjidPresets.value.toMutableList()
+        val existingIdx = current.indexOfFirst { it.id == cleaned.id }
+        if (existingIdx >= 0) {
+            current[existingIdx] = cleaned
+        } else {
+            current.add(cleaned)
+        }
+        _masjidPresets.value = current
+        masjidPresetRepository.savePresets(current)
+
+        if (selectAfterSave) {
+            selectMasjidPreset(cleaned.id)
+        }
+    }
+
+    fun deleteMasjidPreset(presetId: String) {
+        val updated = _masjidPresets.value.filterNot { it.id == presetId }
+        _masjidPresets.value = updated
+        masjidPresetRepository.savePresets(updated)
+        if (_selectedMasjidPresetId.value == presetId) {
+            selectMasjidPreset(updated.firstOrNull()?.id)
+        }
     }
 
     // --- QIBLA LOCATION UPDATES ---

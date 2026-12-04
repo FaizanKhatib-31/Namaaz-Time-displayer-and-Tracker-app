@@ -89,6 +89,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.ui.components.LocalMasjidSquareCard
+import com.example.ui.components.MasjidPresetManagerOverlay
 import com.example.ui.components.SahihHadithBannerCard
 import com.example.ui.components.SahihHadithExpandedOverlay
 import com.example.ui.components.SunArcHeaderCard
@@ -122,11 +124,17 @@ fun MainPrayerScreen(
     val currentPrayer by viewModel.currentPrayer.collectAsStateWithLifecycle()
     val sunArcState by viewModel.sunArcState.collectAsStateWithLifecycle()
     val dailyHadith by viewModel.dailyHadith.collectAsStateWithLifecycle()
+    val masjidPresets by viewModel.masjidPresets.collectAsStateWithLifecycle()
+    val selectedMasjidPresetId by viewModel.selectedMasjidPresetId.collectAsStateWithLifecycle()
+    val selectedMasjidPreset = remember(masjidPresets, selectedMasjidPresetId) {
+        masjidPresets.find { it.id == selectedMasjidPresetId }
+    }
 
     var cityInput by remember { mutableStateOf(city) }
     var countryInput by remember { mutableStateOf(country) }
     var isSettingsExpanded by remember { mutableStateOf(false) }
     var isHadithExpanded by remember { mutableStateOf(false) }
+    var isMasjidOverlayVisible by remember { mutableStateOf(false) }
 
     LaunchedEffect(city, country) {
         cityInput = city
@@ -382,12 +390,14 @@ fun MainPrayerScreen(
                                 PrayerSquareCard(
                                     name = obligatoryPrayers[0].first,
                                     startTime = obligatoryPrayers[0].second,
+                                    jamaatTime = selectedMasjidPreset?.jamaatForPrayer(obligatoryPrayers[0].first),
                                     isCurrentPrayer = activePrayerName == obligatoryPrayers[0].first,
                                     modifier = Modifier.weight(1f)
                                 )
                                 PrayerSquareCard(
                                     name = obligatoryPrayers[1].first,
                                     startTime = obligatoryPrayers[1].second,
+                                    jamaatTime = selectedMasjidPreset?.jamaatForPrayer(obligatoryPrayers[1].first),
                                     isCurrentPrayer = activePrayerName == obligatoryPrayers[1].first,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -403,19 +413,21 @@ fun MainPrayerScreen(
                                 PrayerSquareCard(
                                     name = obligatoryPrayers[2].first,
                                     startTime = obligatoryPrayers[2].second,
+                                    jamaatTime = selectedMasjidPreset?.jamaatForPrayer(obligatoryPrayers[2].first),
                                     isCurrentPrayer = activePrayerName == obligatoryPrayers[2].first,
                                     modifier = Modifier.weight(1f)
                                 )
                                 PrayerSquareCard(
                                     name = obligatoryPrayers[3].first,
                                     startTime = obligatoryPrayers[3].second,
+                                    jamaatTime = selectedMasjidPreset?.jamaatForPrayer(obligatoryPrayers[3].first),
                                     isCurrentPrayer = activePrayerName == obligatoryPrayers[3].first,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
                         }
 
-                        // Row 3: Isha (own uniform rounded square matching the 2-column square geometry)
+                        // Row 3: Isha & 6th Square (Local Masjid Preset Selector)
                         item {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -424,10 +436,15 @@ fun MainPrayerScreen(
                                 PrayerSquareCard(
                                     name = obligatoryPrayers[4].first,
                                     startTime = obligatoryPrayers[4].second,
+                                    jamaatTime = selectedMasjidPreset?.jamaatForPrayer(obligatoryPrayers[4].first),
                                     isCurrentPrayer = activePrayerName == obligatoryPrayers[4].first,
                                     modifier = Modifier.weight(1f)
                                 )
-                                Spacer(modifier = Modifier.weight(1f))
+                                LocalMasjidSquareCard(
+                                    selectedPreset = selectedMasjidPreset,
+                                    onClick = { isMasjidOverlayVisible = true },
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                     }
@@ -461,19 +478,33 @@ fun MainPrayerScreen(
             hadith = dailyHadith,
             onDismiss = { isHadithExpanded = false }
         )
+
+        // --- IN-PLACE LOCAL MASJID PRESETS OVERLAY ---
+        MasjidPresetManagerOverlay(
+            visible = isMasjidOverlayVisible,
+            presets = masjidPresets,
+            selectedPresetId = selectedMasjidPresetId,
+            onSelectPreset = { viewModel.selectMasjidPreset(it) },
+            onSavePreset = { viewModel.saveMasjidPreset(it) },
+            onDeletePreset = { viewModel.deleteMasjidPreset(it) },
+            onDismiss = { isMasjidOverlayVisible = false }
+        )
     }
 }
 
 /**
  * Uniform rounded square card for each obligatory prayer.
- * Displays ONLY bold prayer name and START time, with a golden highlight ring strictly on the current prayer.
+ * Top-to-bottom order: Name -> Start of Namaaz -> Jama'at time (from selected masjid preset,
+ * slightly less opaque, showing only the time without preset name).
+ * Golden highlight ring applies strictly to the current prayer.
  */
 @Composable
 fun PrayerSquareCard(
     name: String,
     startTime: String,
     isCurrentPrayer: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    jamaatTime: String? = null
 ) {
     val cardBorder = if (isCurrentPrayer) {
         BorderStroke(2.dp, SolarGold)
@@ -486,6 +517,8 @@ fun PrayerSquareCard(
     } else {
         ObsidianSurface
     }
+
+    val cleanedJamaat = jamaatTime?.trim().orEmpty()
 
     Card(
         modifier = modifier
@@ -531,16 +564,31 @@ fun PrayerSquareCard(
                 )
             }
 
-            Text(
-                text = startTime,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = SpaceGroteskFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 20.sp
-                ),
-                color = InkPrimary.copy(alpha = 0.85f),
-                modifier = Modifier.testTag("prayer_time_$name")
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = startTime,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = SpaceGroteskFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 20.sp
+                    ),
+                    color = InkPrimary.copy(alpha = 0.92f),
+                    modifier = Modifier.testTag("prayer_time_$name")
+                )
+
+                if (cleanedJamaat.isNotEmpty()) {
+                    Text(
+                        text = cleanedJamaat,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = SpaceGroteskFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 16.sp
+                        ),
+                        color = InkPrimary.copy(alpha = 0.50f),
+                        modifier = Modifier.testTag("prayer_jamaat_$name")
+                    )
+                }
+            }
         }
     }
 }

@@ -1,14 +1,6 @@
 package com.example.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -35,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -44,11 +35,8 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,8 +44,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -77,16 +63,12 @@ import com.example.ui.theme.SpaceGroteskFontFamily
 @Composable
 fun TasbihScreen(
     count: Int,
-    hapticEnabled: Boolean,
     onIncrement: () -> Unit,
     onDecrement: () -> Unit,
     onReset: () -> Unit,
-    onToggleHaptic: (Boolean) -> Unit,
     onBack: () -> Unit,
     bottomBarInsetPadding: PaddingValues = PaddingValues(bottom = 112.dp)
 ) {
-    val haptic = LocalHapticFeedback.current
-
     BackHandler {
         onBack()
     }
@@ -133,7 +115,7 @@ fun TasbihScreen(
                 )
             }
 
-            // --- HERO COUNTER CARD ---
+            // --- HERO COUNTER CARD (IMMEDIATE COUNT & RING UPDATES) ---
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -143,18 +125,11 @@ fun TasbihScreen(
                 shape = RoundedCornerShape(28.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
-                val ringProgressTarget = if (count == 0) 0f else {
+                val ringProgress = if (count == 0) 0f else {
                     val mod = count % 33
                     if (mod == 0) 1f else mod / 33f
                 }
-                val animatedSweep by animateFloatAsState(
-                    targetValue = ringProgressTarget * 360f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    ),
-                    label = "tasbihRingProgress"
-                )
+                val sweepAngle = ringProgress * 360f
 
                 Column(
                     modifier = Modifier
@@ -198,11 +173,11 @@ fun TasbihScreen(
                                 style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                             )
 
-                            if (animatedSweep > 0f) {
+                            if (sweepAngle > 0f) {
                                 drawArc(
                                     color = SolarGold,
                                     startAngle = -90f,
-                                    sweepAngle = animatedSweep,
+                                    sweepAngle = sweepAngle,
                                     useCenter = false,
                                     topLeft = topLeft,
                                     size = arcSize,
@@ -211,26 +186,18 @@ fun TasbihScreen(
                             }
                         }
 
-                        AnimatedContent(
-                            targetState = count,
-                            transitionSpec = {
-                                (fadeIn() + scaleIn(initialScale = 0.88f)).togetherWith(fadeOut())
+                        Text(
+                            text = count.toString(),
+                            fontSize = when {
+                                count >= 10000 -> 44.sp
+                                count >= 1000 -> 52.sp
+                                else -> 64.sp
                             },
-                            label = "tasbihCountAnimation"
-                        ) { targetCount ->
-                            Text(
-                                text = targetCount.toString(),
-                                fontSize = when {
-                                    targetCount >= 10000 -> 44.sp
-                                    targetCount >= 1000 -> 52.sp
-                                    else -> 64.sp
-                                },
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = SpaceGroteskFontFamily,
-                                color = InkPrimary,
-                                modifier = Modifier.testTag("tasbih_count_text")
-                            )
-                        }
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = SpaceGroteskFontFamily,
+                            color = InkPrimary,
+                            modifier = Modifier.testTag("tasbih_count_text")
+                        )
                     }
                 }
             }
@@ -258,9 +225,6 @@ fun TasbihScreen(
                         FilledTonalButton(
                             onClick = {
                                 if (count > 0) {
-                                    if (hapticEnabled) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    }
                                     onDecrement()
                                 }
                             },
@@ -286,12 +250,7 @@ fun TasbihScreen(
 
                         // Primary Plus button (+1)
                         Button(
-                            onClick = {
-                                if (hapticEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                onIncrement()
-                            },
+                            onClick = onIncrement,
                             shape = CircleShape,
                             contentPadding = PaddingValues(0.dp),
                             colors = ButtonDefaults.buttonColors(
@@ -320,9 +279,6 @@ fun TasbihScreen(
                     OutlinedButton(
                         onClick = {
                             if (count > 0) {
-                                if (hapticEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                }
                                 onReset()
                             }
                         },
@@ -353,66 +309,6 @@ fun TasbihScreen(
                             style = MaterialTheme.typography.titleSmall
                         )
                     }
-                }
-            }
-
-            // --- OPTIONAL HAPTIC FEEDBACK TOGGLE CARD ---
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = ObsidianSurface),
-                shape = RoundedCornerShape(24.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(SolarGold.copy(alpha = 0.14f), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Vibration,
-                                contentDescription = null,
-                                tint = SolarGold,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = stringResource(R.string.tasbih_haptic_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = InkPrimary
-                            )
-                            Text(
-                                text = stringResource(R.string.tasbih_haptic_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = InkSecondary
-                            )
-                        }
-                    }
-
-                    Switch(
-                        checked = hapticEnabled,
-                        onCheckedChange = onToggleHaptic,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = SolarGoldDarkInk,
-                            checkedTrackColor = SolarGold,
-                            uncheckedThumbColor = InkSecondary,
-                            uncheckedTrackColor = ObsidianSurfaceVariant
-                        ),
-                        modifier = Modifier.testTag("tasbih_haptic_switch")
-                    )
                 }
             }
         }

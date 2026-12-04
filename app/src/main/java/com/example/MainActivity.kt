@@ -48,7 +48,6 @@ class MainActivity : ComponentActivity() {
                     // Always opens to Salat tab by default
                     var selectedTab by rememberSaveable { mutableStateOf(AppTab.SALAT) }
                     val tasbihCount by viewModel.tasbihCount.collectAsStateWithLifecycle()
-                    val tasbihHapticEnabled by viewModel.tasbihHapticEnabled.collectAsStateWithLifecycle()
                     val qiblaLocation by viewModel.qiblaLocation.collectAsStateWithLifecycle()
 
                     val navClearance = PaddingValues(bottom = 114.dp)
@@ -69,11 +68,9 @@ class MainActivity : ComponentActivity() {
                                 AppTab.TASBIH -> {
                                     TasbihScreen(
                                         count = tasbihCount,
-                                        hapticEnabled = tasbihHapticEnabled,
                                         onIncrement = { viewModel.incrementTasbih() },
                                         onDecrement = { viewModel.decrementTasbih() },
                                         onReset = { viewModel.resetTasbih() },
-                                        onToggleHaptic = { viewModel.toggleTasbihHaptic(it) },
                                         onBack = { selectedTab = AppTab.SALAT },
                                         bottomBarInsetPadding = navClearance
                                     )
