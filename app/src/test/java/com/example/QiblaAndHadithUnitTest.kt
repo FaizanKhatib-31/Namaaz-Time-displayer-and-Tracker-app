@@ -97,4 +97,34 @@ class QiblaAndHadithUnitTest {
         )
         assertNotEquals(lastId, nextCycle.selectedHadith.id)
     }
+
+    @Test
+    fun sahihHadithSelector_manualCycle_advancesThroughAllUnseenWithoutBackToBackRepeat() {
+        val catalog = SahihHadithCatalog.hadiths
+        var currentId = catalog.first().id
+        var seen = setOf(currentId)
+        val visited = mutableListOf(currentId)
+
+        repeat(catalog.size - 1) {
+            val next = SahihHadithSelector.selectNextUnseen(
+                currentHadithId = currentId,
+                seenIds = seen,
+                catalog = catalog
+            )
+            assertNotEquals(currentId, next.selectedHadith.id)
+            visited.add(next.selectedHadith.id)
+            currentId = next.selectedHadith.id
+            seen = next.updatedSeenIds
+        }
+
+        assertEquals(catalog.size, visited.toSet().size)
+
+        // Wrap around after all seen must not repeat the immediately preceding hadith
+        val wrapped = SahihHadithSelector.selectNextUnseen(
+            currentHadithId = currentId,
+            seenIds = seen,
+            catalog = catalog
+        )
+        assertNotEquals(currentId, wrapped.selectedHadith.id)
+    }
 }

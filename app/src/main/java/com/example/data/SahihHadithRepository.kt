@@ -284,6 +284,33 @@ object SahihHadithSelector {
             )
         }
     }
+
+    /**
+     * Advances manually to the next unseen hadith, avoiding back-to-back repeats
+     * when wrapping around after all narrations have been read.
+     */
+    fun selectNextUnseen(
+        currentHadithId: String?,
+        seenIds: Set<String>,
+        catalog: List<SahihHadith> = SahihHadithCatalog.hadiths
+    ): HadithSelectionState {
+        require(catalog.isNotEmpty()) { "Hadith catalog must not be empty" }
+        val effectiveSeen = if (currentHadithId != null) seenIds + currentHadithId else seenIds
+        val unseen = catalog.filter { it.id !in effectiveSeen }
+        return if (unseen.isNotEmpty()) {
+            val next = unseen.first()
+            HadithSelectionState(
+                selectedHadith = next,
+                updatedSeenIds = effectiveSeen + next.id
+            )
+        } else {
+            val next = catalog.firstOrNull { it.id != currentHadithId } ?: catalog.first()
+            HadithSelectionState(
+                selectedHadith = next,
+                updatedSeenIds = setOf(next.id)
+            )
+        }
+    }
 }
 
 class SahihHadithManager(private val prefs: SharedPreferences) {
@@ -305,12 +332,28 @@ class SahihHadithManager(private val prefs: SharedPreferences) {
             seenIds = seenIds
         )
 
+        persistSelection(todayDateKey, result)
+        return result.selectedHadith
+    }
+
+    fun cycleToNextHadith(todayDateKey: String): SahihHadith {
+        val currentId = prefs.getString(KEY_LAST_ID, null)
+        val seenIds = prefs.getStringSet(KEY_SEEN_IDS, emptySet())?.toSet() ?: emptySet()
+
+        val result = SahihHadithSelector.selectNextUnseen(
+            currentHadithId = currentId,
+            seenIds = seenIds
+        )
+
+        persistSelection(todayDateKey, result)
+        return result.selectedHadith
+    }
+
+    private fun persistSelection(todayDateKey: String, result: HadithSelectionState) {
         prefs.edit()
             .putString(KEY_LAST_DATE, todayDateKey)
             .putString(KEY_LAST_ID, result.selectedHadith.id)
             .putStringSet(KEY_SEEN_IDS, result.updatedSeenIds)
             .apply()
-
-        return result.selectedHadith
     }
 }

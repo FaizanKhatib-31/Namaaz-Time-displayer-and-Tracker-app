@@ -199,6 +199,34 @@ fun TasbihScreen(
                             modifier = Modifier.testTag("tasbih_count_text")
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    val roundsOf33 = count / 33
+                    Row(
+                        modifier = Modifier
+                            .background(ObsidianSurfaceVariant, RoundedCornerShape(16.dp))
+                            .border(1.dp, ObsidianOutline.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+                            .padding(horizontal = 18.dp, vertical = 10.dp)
+                            .testTag("tasbih_rounds_33_badge"),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.tasbih_rounds_of_33_label),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = InkSecondary
+                        )
+                        Text(
+                            text = roundsOf33.toString(),
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = SpaceGroteskFontFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = SolarGold,
+                            modifier = Modifier.testTag("tasbih_rounds_33_count")
+                        )
+                    }
                 }
             }
 

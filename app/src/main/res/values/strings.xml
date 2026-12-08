@@ -13,11 +13,13 @@
 
     <string name="hadith_tap_to_read">Tap to read full narration</string>
     <string name="hadith_close_cd">Close full hadith</string>
+    <string name="hadith_cycle_cd">Next hadith</string>
     <string name="hadith_narrator_prefix">Narrated by</string>
 
     <string name="tasbih_title">Tasbih</string>
     <string name="tasbih_subtitle">Count your daily duas &amp; dhikr</string>
     <string name="tasbih_duas_read_label">DUAS READ</string>
+    <string name="tasbih_rounds_of_33_label">Rounds of 33</string>
     <string name="tasbih_plus_cd">Add one dua</string>
     <string name="tasbih_minus_cd">Subtract one dua</string>
     <string name="tasbih_reset_label">Reset</string>
@@ -36,10 +38,19 @@
     <string name="masjid_new_preset_title">New Masjid Preset</string>
     <string name="masjid_edit_preset_title">Edit Masjid Preset</string>
     <string name="masjid_name_label">Masjid / Preset Name</string>
-    <string name="masjid_jamaat_section_title">Jama\'at Timings (type or tap clock)</string>
+    <string name="masjid_jamaat_section_title">Jama\'at Timings (tap to set time)</string>
+    <string name="masjid_time_not_set">Not set</string>
+    <string name="masjid_clear_time_cd">Clear time</string>
     <string name="masjid_save_preset">Save &amp; Select Preset</string>
     <string name="masjid_edit_cd">Edit preset</string>
     <string name="masjid_delete_cd">Delete preset</string>
+    <string name="time_picker_switch_to_clock_cd">Switch to clock dial</string>
+    <string name="time_picker_switch_to_input_cd">Switch to numeric input</string>
+    <string name="time_picker_confirm">Set Time</string>
+    <string name="time_picker_cancel">Cancel</string>
+    <string name="calc_method_overlay_title">Calculation Method</string>
+    <string name="calc_method_overlay_subtitle">Choose your preferred timing source</string>
+    <string name="calc_method_close_cd">Close calculation methods</string>
 
     <string name="qibla_title">Qibla</string>
     <string name="qibla_subtitle">Direction to the Kaaba in Makkah</string>

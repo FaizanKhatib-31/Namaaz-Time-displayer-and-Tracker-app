@@ -18,6 +18,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,20 +41,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +73,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -89,6 +89,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.ui.components.CalculationMethodOverlay
 import com.example.ui.components.LocalMasjidSquareCard
 import com.example.ui.components.MasjidPresetManagerOverlay
 import com.example.ui.components.SahihHadithBannerCard
@@ -107,6 +108,7 @@ import com.example.ui.theme.SpaceGroteskFontFamily
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun MainPrayerScreen(
@@ -135,6 +137,8 @@ fun MainPrayerScreen(
     var isSettingsExpanded by remember { mutableStateOf(false) }
     var isHadithExpanded by remember { mutableStateOf(false) }
     var isMasjidOverlayVisible by remember { mutableStateOf(false) }
+    var isCalcMethodOverlayVisible by remember { mutableStateOf(false) }
+    var isCalcMethodOverlayVisible by remember { mutableStateOf(false) }
 
     LaunchedEffect(city, country) {
         cityInput = city
@@ -298,11 +302,12 @@ fun MainPrayerScreen(
                 )
             }
 
-            // --- GOLDEN-YELLOW SAHIH HADITH CARD (TAP ANYWHERE TO EXPAND IN-PLACE) ---
+            // --- GOLDEN-YELLOW SAHIH HADITH CARD (TAP ANYWHERE TO EXPAND, ARROW TO CYCLE) ---
             item {
                 SahihHadithBannerCard(
                     hadith = dailyHadith,
-                    onExpand = { isHadithExpanded = true }
+                    onExpand = { isHadithExpanded = true },
+                    onCycleNext = { viewModel.cycleToNextHadith() }
                 )
             }
 
@@ -391,6 +396,7 @@ fun MainPrayerScreen(
                                     name = obligatoryPrayers[0].first,
                                     startTime = obligatoryPrayers[0].second,
                                     jamaatTime = selectedMasjidPreset?.jamaatForPrayer(obligatoryPrayers[0].first),
+                                    masjidName = selectedMasjidPreset?.name,
                                     isCurrentPrayer = activePrayerName == obligatoryPrayers[0].first,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -398,6 +404,7 @@ fun MainPrayerScreen(
                                     name = obligatoryPrayers[1].first,
                                     startTime = obligatoryPrayers[1].second,
                                     jamaatTime = selectedMasjidPreset?.jamaatForPrayer(obligatoryPrayers[1].first),
+                                    masjidName = selectedMasjidPreset?.name,
                                     isCurrentPrayer = activePrayerName == obligatoryPrayers[1].first,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -414,6 +421,7 @@ fun MainPrayerScreen(
                                     name = obligatoryPrayers[2].first,
                                     startTime = obligatoryPrayers[2].second,
                                     jamaatTime = selectedMasjidPreset?.jamaatForPrayer(obligatoryPrayers[2].first),
+                                    masjidName = selectedMasjidPreset?.name,
                                     isCurrentPrayer = activePrayerName == obligatoryPrayers[2].first,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -421,6 +429,7 @@ fun MainPrayerScreen(
                                     name = obligatoryPrayers[3].first,
                                     startTime = obligatoryPrayers[3].second,
                                     jamaatTime = selectedMasjidPreset?.jamaatForPrayer(obligatoryPrayers[3].first),
+                                    masjidName = selectedMasjidPreset?.name,
                                     isCurrentPrayer = activePrayerName == obligatoryPrayers[3].first,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -437,6 +446,7 @@ fun MainPrayerScreen(
                                     name = obligatoryPrayers[4].first,
                                     startTime = obligatoryPrayers[4].second,
                                     jamaatTime = selectedMasjidPreset?.jamaatForPrayer(obligatoryPrayers[4].first),
+                                    masjidName = selectedMasjidPreset?.name,
                                     isCurrentPrayer = activePrayerName == obligatoryPrayers[4].first,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -467,7 +477,7 @@ fun MainPrayerScreen(
                     onSaveLocation = { viewModel.updateCityAndCountry(cityInput, countryInput) },
                     methodId = methodId,
                     calculationMethods = viewModel.calculationMethods,
-                    onSelectMethod = { viewModel.updateMethod(it) }
+                    onOpenCalculationMethod = { isCalcMethodOverlayVisible = true }
                 )
             }
         }
@@ -489,14 +499,22 @@ fun MainPrayerScreen(
             onDeletePreset = { viewModel.deleteMasjidPreset(it) },
             onDismiss = { isMasjidOverlayVisible = false }
         )
+
+        // --- IN-PLACE CALCULATION METHOD OVERLAY ---
+        CalculationMethodOverlay(
+            visible = isCalcMethodOverlayVisible,
+            selectedMethodId = methodId,
+            methods = viewModel.calculationMethods,
+            onSelectMethod = { viewModel.updateMethod(it) },
+            onDismiss = { isCalcMethodOverlayVisible = false }
+        )
     }
 }
 
 /**
  * Uniform rounded square card for each obligatory prayer.
- * Top-to-bottom order: Name -> Start of Namaaz -> Jama'at time (from selected masjid preset,
- * slightly less opaque, showing only the time without preset name).
- * Golden highlight ring applies strictly to the current prayer.
+ * Name, Start Time, and inline "<Jamaat Time> | At <masjid name>" are centered together as a cohesive group.
+ * If "At <masjid name>" overflows horizontally, ONLY that portion scrolls smoothly via marquee.
  */
 @Composable
 fun PrayerSquareCard(
@@ -504,7 +522,8 @@ fun PrayerSquareCard(
     startTime: String,
     isCurrentPrayer: Boolean,
     modifier: Modifier = Modifier,
-    jamaatTime: String? = null
+    jamaatTime: String? = null,
+    masjidName: String? = null
 ) {
     val cardBorder = if (isCurrentPrayer) {
         BorderStroke(2.dp, SolarGold)
@@ -519,6 +538,7 @@ fun PrayerSquareCard(
     }
 
     val cleanedJamaat = jamaatTime?.trim().orEmpty()
+    val cleanedMasjid = masjidName?.trim().orEmpty()
 
     Card(
         modifier = modifier
@@ -529,30 +549,29 @@ fun PrayerSquareCard(
         border = cardBorder,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        var nameFontSize by remember(name) { mutableStateOf(34.sp) }
+        var nameFontSize by remember(name) { mutableStateOf(32.sp) }
 
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.Start
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.CenterStart
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = name,
                     style = MaterialTheme.typography.displayMedium.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = nameFontSize,
-                        lineHeight = nameFontSize * 1.1f,
+                        lineHeight = nameFontSize * 1.08f,
                         letterSpacing = (-0.8).sp
                     ),
                     color = if (isCurrentPrayer) SolarGold else InkPrimary,
+                    textAlign = TextAlign.Center,
                     maxLines = 1,
                     softWrap = false,
                     onTextLayout = { result ->
@@ -562,9 +581,7 @@ fun PrayerSquareCard(
                     },
                     modifier = Modifier.testTag("prayer_name_$name")
                 )
-            }
 
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = startTime,
                     style = MaterialTheme.typography.titleLarge.copy(
@@ -573,20 +590,51 @@ fun PrayerSquareCard(
                         fontSize = 20.sp
                     ),
                     color = InkPrimary.copy(alpha = 0.92f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
                     modifier = Modifier.testTag("prayer_time_$name")
                 )
 
                 if (cleanedJamaat.isNotEmpty()) {
-                    Text(
-                        text = cleanedJamaat,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = SpaceGroteskFontFamily,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 16.sp
-                        ),
-                        color = InkPrimary.copy(alpha = 0.50f),
-                        modifier = Modifier.testTag("prayer_jamaat_$name")
+                    val jamaatColor = InkPrimary.copy(alpha = 0.52f)
+                    val jamaatStyle = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = SpaceGroteskFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.sp
                     )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("prayer_jamaat_$name"),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (cleanedMasjid.isNotEmpty()) "$cleanedJamaat | " else cleanedJamaat,
+                            style = jamaatStyle,
+                            color = jamaatColor,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        if (cleanedMasjid.isNotEmpty()) {
+                            Text(
+                                text = "At $cleanedMasjid",
+                                style = jamaatStyle,
+                                color = jamaatColor,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .clipToBounds()
+                                    .basicMarquee(
+                                        iterations = Int.MAX_VALUE,
+                                        initialDelayMillis = 1200,
+                                        repeatDelayMillis = 1600
+                                    )
+                                    .testTag("prayer_jamaat_masjid_$name")
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -608,7 +656,7 @@ private fun AlarmsCustomizerCard(
     onSaveLocation: () -> Unit,
     methodId: Int,
     calculationMethods: List<Pair<Int, String>>,
-    onSelectMethod: (Int) -> Unit
+    onOpenCalculationMethod: () -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -770,21 +818,44 @@ private fun AlarmsCustomizerCard(
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Slider(
-                                value = leadMinutes.toFloat().coerceIn(5f, 60f),
-                                onValueChange = { onLeadMinutesChange(it.toInt()) },
-                                valueRange = 5f..60f,
-                                steps = 11,
+                                value = leadMinutes.toFloat().coerceIn(0f, 60f),
+                                onValueChange = { raw ->
+                                    val snapped = ((raw / 10f).roundToInt() * 10).coerceIn(0, 60)
+                                    onLeadMinutesChange(snapped)
+                                },
+                                valueRange = 0f..60f,
+                                steps = 5,
                                 colors = SliderDefaults.colors(
                                     thumbColor = SolarGold,
                                     activeTrackColor = SolarGold,
-                                    inactiveTrackColor = ObsidianSurfaceVariant
-                                )
+                                    inactiveTrackColor = ObsidianSurfaceVariant,
+                                    activeTickColor = SolarGoldDarkInk,
+                                    inactiveTickColor = InkSecondary.copy(alpha = 0.5f)
+                                ),
+                                modifier = Modifier.testTag("lead_time_slider")
                             )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                listOf(0, 10, 20, 30, 40, 50, 60).forEach { stepMin ->
+                                    Text(
+                                        text = "${stepMin}m",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = SpaceGroteskFontFamily,
+                                            fontSize = 10.sp
+                                        ),
+                                        color = if (leadMinutes == stepMin) SolarGold else InkSecondary.copy(alpha = 0.7f)
+                                    )
+                                }
+                            }
                             Text(
                                 text = "Reminders will appear $leadMinutes minutes before the prayer starts.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = InkSecondary,
-                                modifier = Modifier.padding(top = 2.dp)
+                                modifier = Modifier.padding(top = 6.dp)
                             )
                         }
                     }
@@ -847,73 +918,55 @@ private fun AlarmsCustomizerCard(
                         }
                     }
 
-                    // Calculation Methods Dropdown
-                    var isMethodDropdownExpanded by remember { mutableStateOf(false) }
+                    // Cohesive Calculation Method Trigger (opens dark-and-gold overlay)
                     val activeMethodName = calculationMethods.find { it.first == methodId }?.second ?: "Default Method"
 
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Calculation Method",
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.bodyMedium,
                             color = InkPrimary
                         )
-                        Box(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(56.dp)
-                                .border(1.dp, ObsidianOutline, RoundedCornerShape(12.dp))
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(18.dp))
                                 .background(ObsidianSurfaceVariant)
-                                .clickable { isMethodDropdownExpanded = true }
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.CenterStart
+                                .border(1.dp, ObsidianOutline, RoundedCornerShape(18.dp))
+                                .clickable(onClick = onOpenCalculationMethod)
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .testTag("calculation_method_button"),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = activeMethodName,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = InkPrimary,
-                                    modifier = Modifier.weight(1f)
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = InkPrimary
                                 )
-                                Icon(
-                                    imageVector = Icons.Default.ArrowDropDown,
-                                    contentDescription = "Show calculation methods",
-                                    tint = SolarGold
-                                )
-                            }
-
-                            DropdownMenu(
-                                expanded = isMethodDropdownExpanded,
-                                onDismissRequest = { isMethodDropdownExpanded = false },
-                                modifier = Modifier
-                                    .fillMaxWidth(0.85f)
-                                    .background(ObsidianSurface)
-                            ) {
-                                calculationMethods.forEach { (id, name) ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Column {
-                                                Text(name, color = InkPrimary)
-                                                if (id == 99) {
-                                                    Text(
-                                                        text = "islamicfinder.org/world/india/ (Mumbai timings)",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = SolarGold
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        onClick = {
-                                            onSelectMethod(id)
-                                            isMethodDropdownExpanded = false
-                                        }
+                                if (methodId == 99) {
+                                    Text(
+                                        text = "islamicfinder.org/world/india/ (Mumbai timings)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = SolarGold
                                     )
                                 }
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .background(SolarGold.copy(alpha = 0.14f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Tune,
+                                    contentDescription = "Choose calculation method",
+                                    tint = SolarGold,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }

@@ -30,6 +30,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FormatQuote
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -63,6 +65,7 @@ import com.example.ui.theme.SolarGoldSubInk
 fun SahihHadithBannerCard(
     hadith: SahihHadith,
     onExpand: () -> Unit,
+    onCycleNext: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -78,11 +81,13 @@ fun SahihHadithBannerCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 20.dp),
+                .padding(start = 22.dp, end = 16.dp, top = 20.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -129,16 +134,39 @@ fun SahihHadithBannerCard(
                 color = SolarGoldDarkInk,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testTag("hadith_preview_text")
+                modifier = Modifier
+                    .padding(end = 6.dp)
+                    .testTag("hadith_preview_text")
             )
 
-            Text(
-                text = stringResource(R.string.hadith_tap_to_read),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold
-                ),
-                color = SolarGoldSubInk.copy(alpha = 0.85f)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.hadith_tap_to_read),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = SolarGoldSubInk.copy(alpha = 0.85f)
+                )
+
+                IconButton(
+                    onClick = onCycleNext,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(SolarGoldDarkInk.copy(alpha = 0.14f), CircleShape)
+                        .testTag("hadith_cycle_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Autorenew,
+                        contentDescription = stringResource(R.string.hadith_cycle_cd),
+                        tint = SolarGoldDarkInk,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
         }
     }
 }

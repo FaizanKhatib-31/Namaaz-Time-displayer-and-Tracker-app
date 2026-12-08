@@ -236,6 +236,14 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
         prefs.edit().putInt(KEY_TASBIH_COUNT, 0).apply()
     }
 
+    // --- HADITH CYCLING ---
+
+    fun cycleToNextHadith() {
+        val todayKey = getCurrentDateStr(0)
+        lastHadithDateKey = todayKey
+        _dailyHadith.value = hadithManager.cycleToNextHadith(todayKey)
+    }
+
     // --- LOCAL MASJID PRESET ACTIONS ---
 
     fun selectMasjidPreset(presetId: String?) {
@@ -545,7 +553,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
                     startTimeStr = timeFormatter.format(sunriseCal.time),
                     endTimeStr = timeFormatter.format(dhuhrCal.time),
                     formattedRemaining = formatMillisToTime(remaining),
-                    remainingPrefix = "Dhuhr in",
+                    remainingPrefix = "Ends in",
                     highlightedRowName = "",
                     phase = DayPhase.DUHA
                 )

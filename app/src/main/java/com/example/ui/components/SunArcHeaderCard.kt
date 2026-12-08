@@ -112,10 +112,10 @@ fun SunArcHeaderCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Top Pill Row: Current Namaaz Badge & Live Remaining
+                // Top Pill Badge
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.Start,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
@@ -135,37 +135,28 @@ fun SunArcHeaderCard(
                             letterSpacing = 0.9.sp
                         )
                     }
-
-                    Text(
-                        text = currentPrayer?.let { "${it.remainingPrefix} ${it.formattedRemaining}" }
-                            ?: "",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = SpaceGroteskFontFamily
-                        ),
-                        color = InkSecondary
-                    )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
-                // Semi-Circle Sun Arc + Current Namaaz Name Centered Inside the Arch
+                // Semi-Circle Sun Arc + Current Namaaz Name & 'Ends in' Countdown Centered Inside Arch
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(166.dp),
+                        .height(178.dp),
                     contentAlignment = Alignment.BottomCenter
                 ) {
                     Canvas(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(top = 12.dp, start = 12.dp, end = 12.dp, bottom = 6.dp)
+                            .padding(top = 10.dp, start = 10.dp, end = 10.dp, bottom = 6.dp)
                             .testTag("sun_arc_canvas")
                     ) {
                         val strokePx = 7.dp.toPx()
-                        val paddingH = 16.dp.toPx()
+                        val paddingH = 14.dp.toPx()
                         val availableWidth = size.width - paddingH * 2f
                         val maxRadiusByWidth = availableWidth / 2f
-                        val maxRadiusByHeight = size.height - 16.dp.toPx()
+                        val maxRadiusByHeight = size.height - 14.dp.toPx()
                         val radius = minOf(maxRadiusByWidth, maxRadiusByHeight).coerceAtLeast(48f)
 
                         val centerX = size.width / 2f
@@ -284,10 +275,11 @@ fun SunArcHeaderCard(
                         }
                     }
 
-                    // Current Namaaz Name positioned cleanly inside the semi-circle arch
+                    // Current Namaaz Name & 'Ends in <remaining>' Positioned Cleanly Inside the Semi-Circle Arch
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(bottom = 14.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(bottom = 12.dp)
                     ) {
                         Text(
                             text = currentPrayer?.name ?: "Loading...",
@@ -298,22 +290,35 @@ fun SunArcHeaderCard(
                             color = InkPrimary,
                             modifier = Modifier.testTag("current_prayer_name")
                         )
+
+                        if (currentPrayer != null) {
+                            Text(
+                                text = "Ends in ${currentPrayer.formattedRemaining}",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = SpaceGroteskFontFamily,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 14.sp
+                                ),
+                                color = badgeTint,
+                                modifier = Modifier.testTag("current_prayer_time_remaining")
+                            )
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Beginning Time & Ending Time Strip
+                // Beginning Time & Ending Time Strip (Larger Bold Times in Same Box)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(ObsidianSurfaceVariant, RoundedCornerShape(18.dp))
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(
                         modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.Start
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
                             text = stringResource(R.string.beginning_time_label),
@@ -324,10 +329,13 @@ fun SunArcHeaderCard(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = currentPrayer?.startTimeStr ?: "--:--",
-                            style = MaterialTheme.typography.titleLarge.copy(
+                            style = MaterialTheme.typography.headlineMedium.copy(
                                 fontFamily = SpaceGroteskFontFamily,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 26.sp,
+                                letterSpacing = (-0.5).sp
                             ),
+                            maxLines = 1,
                             color = InkPrimary,
                             modifier = Modifier.testTag("current_prayer_start_time")
                         )
@@ -336,15 +344,13 @@ fun SunArcHeaderCard(
                     Box(
                         modifier = Modifier
                             .width(1.dp)
-                            .height(34.dp)
+                            .height(42.dp)
                             .background(ObsidianOutline)
                     )
 
                     Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 18.dp),
-                        horizontalAlignment = Alignment.Start
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
                             text = stringResource(R.string.ending_time_label),
@@ -355,10 +361,13 @@ fun SunArcHeaderCard(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = currentPrayer?.endTimeStr ?: "--:--",
-                            style = MaterialTheme.typography.titleLarge.copy(
+                            style = MaterialTheme.typography.headlineMedium.copy(
                                 fontFamily = SpaceGroteskFontFamily,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 26.sp,
+                                letterSpacing = (-0.5).sp
                             ),
+                            maxLines = 1,
                             color = badgeTint,
                             modifier = Modifier.testTag("current_prayer_end_time")
                         )
